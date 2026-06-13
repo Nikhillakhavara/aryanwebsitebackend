@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+  GUEST
+}
+
+enum MembershipPlan {
+  NONE
+  BRONZE
+  SILVER
+  GOLD
+}
+
+enum TableType {
+  POOL
+  SNOOKER
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+  RESERVED
+  MAINTENANCE
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  UPI
+  RAZORPAY
+}
+
+enum PaymentTransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id               String         @id @default(cuid())
+  name             String
+  email            String         @unique
+  phone            String?
+  password         String
+  role             Role           @default(GUEST)
+  membershipPlan   MembershipPlan @default(NONE)
+  totalHoursPlayed Float          @default(0)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  bookings     Booking[]
+  memberships  Membership[]
+  reviews      Review[]
+  leaderboards Leaderboard[]
+
+  @@map("users")
+}
+
+model Table {
+  id          String      @id @default(cuid())
+  name        String      @unique
+  type        TableType
+  ratePerHour Float
+  status      TableStatus @default(AVAILABLE)
+  description String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  bookings Booking[]
+
+  @@map("tables")
+}
+
+model Booking {
+  id            String        @id @default(cuid())
+  bookingId     String        @unique
+  userId        String
+  tableId       String
+  date          DateTime
+  startTime     String
+  endTime       String
+  durationHours Float
+  totalAmount   Float
+  status        BookingStatus @default(PENDING)
+  paymentStatus PaymentStatus @default(PENDING)
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  table    Table     @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  payments Payment[]
+
+  @@map("bookings")
+}
+
+model Payment {
+  id                 String                   @id @default(cuid())
+  bookingId          String
+  amount             Float
+  method             PaymentMethod            @default(CASH)
+  razorpayOrderId    String?
+  razorpayPaymentId  String?
+  status             PaymentTransactionStatus @default(PENDING)
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+model Membership {
+  id        String         @id @default(cuid())
+  userId    String
+  plan      MembershipPlan
+  discount  Float          @default(0)
+  startDate DateTime
+  endDate   DateTime
+  isActive  Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("memberships")
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("reviews")
+}
+
+model Leaderboard {
+  id          String   @id @default(cuid())
+  userId      String
+  month       Int
+  year        Int
+  hoursPlayed Float    @default(0)
+  gamesPlayed Int      @default(0)
+  rank        Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, month, year])
+  @@map("leaderboards")
+}
